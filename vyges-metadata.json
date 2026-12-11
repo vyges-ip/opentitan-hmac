@@ -14,7 +14,7 @@
     "digital"
   ],
   "created": "2026-04-19T06:12:11Z",
-  "updated": "2026-04-19T06:12:11Z",
+  "updated": "2026-12-07T03:16:41Z",
   "source": {
     "type": "git",
     "url": "https://github.com/lowRISC/opentitan",
@@ -54,7 +54,7 @@
       "direction": "slave",
       "protocol": "TL-UL",
       "port": "tl_i",
-      "width": 1,
+      "width": 109,
       "description": "TileLink host-to-device interface"
     },
     {
@@ -62,48 +62,121 @@
       "direction": "master",
       "protocol": "TL-UL",
       "port": "tl_o",
-      "width": 1,
+      "width": 66,
       "description": "TileLink device-to-host interface"
-    },
-    {
-      "type": "bus",
-      "direction": "master",
-      "protocol": "TL-UL",
-      "port": "tl_win_o",
-      "width": 1,
-      "description": "TileLink window host-to-device interface"
-    },
-    {
-      "type": "bus",
-      "direction": "slave",
-      "protocol": "TL-UL",
-      "port": "tl_win_i",
-      "width": 1,
-      "description": "TileLink window device-to-host interface"
-    },
-    {
-      "type": "custom",
-      "direction": "output",
-      "protocol": "hmac_reg2hw_t",
-      "port": "reg2hw",
-      "width": 1,
-      "description": "Output port for hardware write operations"
-    },
-    {
-      "type": "custom",
-      "direction": "input",
-      "protocol": "hmac_hw2reg_t",
-      "port": "hw2reg",
-      "width": 1,
-      "description": "Input port for hardware read operations"
     },
     {
       "type": "interrupt",
       "direction": "output",
-      "protocol": "standard",
-      "port": "intg_err_o",
+      "protocol": "level",
+      "port": "intr_hmac_done_o",
       "width": 1,
-      "description": "Integrity check error output signal"
+      "description": "HMAC/SHA-2 has completed. (event interrupt)",
+      "irq": {
+        "kind": "event",
+        "state": {
+          "register": "INTR_STATE",
+          "lsb": 0
+        },
+        "enable": {
+          "register": "INTR_ENABLE",
+          "lsb": 0
+        },
+        "test": {
+          "register": "INTR_TEST",
+          "lsb": 0
+        }
+      }
+    },
+    {
+      "type": "interrupt",
+      "direction": "output",
+      "protocol": "level",
+      "port": "intr_fifo_empty_o",
+      "width": 1,
+      "description": "The message FIFO is empty. This interrupt is raised only if the message FIFO is actually writable by software, i.e., if all of the following conditions are met: i) The HMAC block is not running in HMAC mode and performing the second round of computing the final hash of the outer key as well as the result of the first round using the inner key. ii) Software has not yet written the Process or Stop command to finish the hashing operation. For the interrupt to be raised, the message FIFO must also have been full previously. Otherwise, the hardware empties the FIFO faster than software can fill it and there is no point in interrupting the software to inform it about the message FIFO being empty. (status interrupt)",
+      "irq": {
+        "kind": "status",
+        "state": {
+          "register": "INTR_STATE",
+          "lsb": 1
+        },
+        "enable": {
+          "register": "INTR_ENABLE",
+          "lsb": 1
+        },
+        "test": {
+          "register": "INTR_TEST",
+          "lsb": 1
+        }
+      }
+    },
+    {
+      "type": "interrupt",
+      "direction": "output",
+      "protocol": "level",
+      "port": "intr_hmac_err_o",
+      "width": 1,
+      "description": "HMAC error has occurred. ERR_CODE register shows which error occurred. (event interrupt)",
+      "irq": {
+        "kind": "event",
+        "state": {
+          "register": "INTR_STATE",
+          "lsb": 2
+        },
+        "enable": {
+          "register": "INTR_ENABLE",
+          "lsb": 2
+        },
+        "test": {
+          "register": "INTR_TEST",
+          "lsb": 2
+        }
+      }
+    },
+    {
+      "name": "alerts",
+      "type": "alert",
+      "protocol": "prim_alert",
+      "description": "Alert senders: fatal_fault",
+      "signals": [
+        {
+          "name": "alert_rx_i",
+          "direction": "input",
+          "width": 4
+        },
+        {
+          "name": "alert_tx_o",
+          "direction": "output",
+          "width": 2
+        }
+      ]
+    },
+    {
+      "name": "idle",
+      "type": "signal",
+      "protocol": "prim_mubi_pkg::mubi4",
+      "description": "uni req",
+      "signals": [
+        {
+          "name": "idle_o",
+          "direction": "output",
+          "width": 4
+        }
+      ]
+    },
+    {
+      "name": "keymgr_key",
+      "type": "signal",
+      "protocol": "keymgr_dpe_pkg::wide_hw_key_req",
+      "description": "uni rcv",
+      "signals": [
+        {
+          "name": "keymgr_key_i",
+          "direction": "input",
+          "width": 1025
+        }
+      ]
     }
   ],
   "parameters": [
@@ -183,44 +256,19 @@
   },
   "dependencies": [
     {
-      "name": "tlul_pkg",
-      "type": "library",
-      "description": "TileLink Ultra-Lite protocol package"
+      "name": "opentitan-keymgr-dpe",
+      "type": "ip",
+      "fileset": "lowrisc:ip:keymgr_dpe_pkg"
     },
     {
-      "name": "hmac_reg_pkg",
-      "type": "library",
-      "description": "HMAC register package containing data structures and parameters"
+      "name": "opentitan-prim",
+      "type": "ip",
+      "fileset": "rtl"
     },
     {
-      "name": "prim_assert",
-      "type": "library",
-      "description": "Primitive assertion library for verification"
-    },
-    {
-      "name": "prim_reg_we_check",
-      "type": "library",
-      "description": "Primitive module for write enable checking"
-    },
-    {
-      "name": "tlul_cmd_intg_chk",
-      "type": "library",
-      "description": "TileLink command integrity check module"
-    },
-    {
-      "name": "tlul_rsp_intg_gen",
-      "type": "library",
-      "description": "TileLink response integrity generation module"
-    },
-    {
-      "name": "tlul_socket_1n",
-      "type": "library",
-      "description": "TileLink 1-to-N socket module"
-    },
-    {
-      "name": "tlul_adapter_reg",
-      "type": "library",
-      "description": "TileLink adapter for register interface"
+      "name": "opentitan-tlul",
+      "type": "ip",
+      "fileset": "rtl"
     }
   ],
   "test": {
@@ -1547,6 +1595,33 @@
       "description": "Message FIFO. Any write to this window will be appended to the FIFO. Only the lower [1:0] bits of the address matter to writes within the window (for correctly dealing with non 32-bit writes)",
       "kind": "window",
       "size_bytes": 4096
+    }
+  ],
+  "filesets": {
+    "rtl": {
+      "type": "rtl",
+      "files": [
+        "rtl/hmac_reg_pkg.sv",
+        "rtl/hmac_reg_top.sv",
+        "rtl/hmac_core.sv",
+        "rtl/hmac.sv"
+      ],
+      "depends": [
+        "opentitan-prim",
+        "opentitan-tlul",
+        "lowrisc:ip:keymgr_dpe_pkg"
+      ]
+    }
+  },
+  "top_module": "hmac",
+  "clock_domains": [
+    {
+      "name": "clk_i",
+      "clock": "clk_i",
+      "reset": "rst_ni",
+      "reset_polarity": "active_low",
+      "reset_style": "asynchronous",
+      "primary": true
     }
   ]
 }
